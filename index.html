@@ -54,6 +54,22 @@
       text-align: right;
       font-size: 0.9rem;
     }
+    .rate-box select {
+      padding: 4px 4px;
+      border: none;
+      border-radius: 4px;
+      font-weight: bold;
+      background: #fff;
+    }
+    .rate-refresh {
+      border: none;
+      border-radius: 4px;
+      background: #fff;
+      color: var(--primary);
+      cursor: pointer;
+      padding: 4px 7px;
+      font-weight: bold;
+    }
 
     /* Navigation Tabs */
     .tabs {
@@ -227,20 +243,24 @@
 <header>
   <h1>🛒 Bodega POS</h1>
   <div class="rate-box">
-    <span>Rate:</span>
-    <input type="number" id="exchangeRate" step="0.01" value="50.00" />
+    <select id="currencySelect" aria-label="Moneda BCV">
+      <option value="USD">USD</option>
+      <option value="EUR">EUR</option>
+    </select>
+    <input type="number" id="exchangeRate" step="0.01" value="50.00" title="Tasa BCV" />
+    <button class="rate-refresh" id="refreshRate" type="button" onclick="fetchBcvRates()" title="Actualizar tasa desde el BCV">↻</button>
   </div>
 </header>
 
 <div class="tabs">
   <div class="tab active" id="tabCheckout" onclick="switchTab('checkout')">Checkout</div>
-  <div class="tab" id="tabManage" onclick="switchTab('manage')">Products / Prices</div>
+  <div class="tab" id="tabManage" onclick="switchTab('manage')">Productos y Precios</div>
 </div>
 
 <!-- CHECKOUT VIEW -->
 <div id="viewCheckout" class="container">
   <div class="search-row">
-    <input type="text" id="searchInput" placeholder="Search product..." oninput="renderProducts()" />
+    <input type="text" id="searchInput" placeholder="Buscar producto..." oninput="renderProducts()" />
     <button class="btn btn-primary" onclick="addCustomAmount()">+ Custom $</button>
   </div>
   <div id="productGrid" class="grid"></div>
@@ -300,6 +320,12 @@
   let cart = [];
 
   const rateInput = document.getElementById("exchangeRate");
+  const currencySelect = document.getElementById("currencySelect");
+  let bcvRates = null;
+  const savedCurrency = localStorage.getItem("bodega_currency");
+  if (savedCurrency === "USD" || savedCurrency === "EUR") {
+    currencySelect.value = savedCurrency;
+  }
   const savedRate = localStorage.getItem("bodega_rate");
   if (savedRate) rateInput.value = savedRate;
 
@@ -308,6 +334,69 @@
     renderProducts();
     updateCartUI();
   });
+
+  currencySelect.addEventListener("change", () => {
+    localStorage.setItem("bodega_currency", currencySelect.value);
+    if (bcvRates && bcvRates[currencySelect.value]) {
+      setRate(bcvRates[currencySelect.value]);
+    }
+  });
+
+  function setRate(value) {
+    rateInput.value = value.toFixed(2);
+    localStorage.setItem("bodega_rate", rateInput.value);
+    renderProducts();
+    updateCartUI();
+  }
+
+  function extractBcvRate(html, currencyId) {
+    const idIndex = html.search(new RegExp(`id=["']${currencyId}["']`, "i"));
+    if (idIndex < 0) return null;
+    const section = html.slice(idIndex, idIndex + 2500);
+    const strong = section.match(/<strong[^>]*>([^<]+)<\/strong>/i);
+    if (!strong) return null;
+    const normalized = strong[1].trim().replace(/\./g, "").replace(",", ".");
+    const value = parseFloat(normalized);
+    return Number.isFinite(value) ? value : null;
+  }
+
+  async function fetchBcvRates() {
+    const refreshButton = document.getElementById("refreshRate");
+    refreshButton.disabled = true;
+    refreshButton.textContent = "...";
+    try {
+      let response;
+      try {
+        response = await fetch("https://www.bcv.org.ve/", { cache: "no-store" });
+      } catch (_) {
+        const proxyUrl = "https://api.allorigins.win/raw?url=" + encodeURIComponent("https://www.bcv.org.ve/");
+        response = await fetch(proxyUrl, { cache: "no-store" });
+      }
+      if (!response.ok) throw new Error(`BCV respondió con estado ${response.status}`);
+      const html = await response.text();
+      const usd = extractBcvRate(html, "dolar");
+      const eur = extractBcvRate(html, "euro");
+      if (!usd && !eur) throw new Error("No se encontraron las tasas en la página del BCV");
+
+      bcvRates = { USD: usd, EUR: eur };
+      localStorage.setItem("bodega_bcv_rates", JSON.stringify(bcvRates));
+      const selected = currencySelect.value;
+      if (bcvRates[selected]) setRate(bcvRates[selected]);
+    } catch (error) {
+      const cached = localStorage.getItem("bodega_bcv_rates");
+      if (cached) {
+        try {
+          bcvRates = JSON.parse(cached);
+          const selected = currencySelect.value;
+          if (bcvRates[selected]) setRate(bcvRates[selected]);
+        } catch (_) {}
+      }
+      console.warn("No se pudo actualizar la tasa oficial del BCV:", error);
+    } finally {
+      refreshButton.disabled = false;
+      refreshButton.textContent = "↻";
+    }
+  }
 
   function getRate() {
     return parseFloat(rateInput.value) || 1;
@@ -495,6 +584,7 @@
   }
 
   renderProducts();
+  fetchBcvRates();
 </script>
 </body>
 </html>
