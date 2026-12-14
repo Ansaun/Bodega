@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#1e293b" />
+  <title>Bodega POS</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #0f172a;
+      --accent: #16a34a;
+      --accent-dark: #15803d;
+      --danger: #dc2626;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 190px; }
+
+    /* Top Bar */
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 12px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    header h1 { margin: 0; font-size: 1.1rem; }
+    .rate-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255,255,255,0.12);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+    }
+    .rate-box input {
+      width: 68px;
+      padding: 4px 6px;
+      border: none;
+      border-radius: 4px;
+      font-weight: bold;
+      text-align: right;
+      font-size: 0.9rem;
+    }
+
+    /* Navigation Tabs */
+    .tabs {
+      display: flex;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab {
+      flex: 1;
+      padding: 12px;
+      text-align: center;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      color: var(--muted);
+    }
+    .tab.active {
+      color: var(--primary);
+      border-bottom-color: var(--accent);
+    }
+
+    .container { padding: 12px; max-width: 600px; margin: 0 auto; }
+
+    /* Search & Custom Entry */
+    .search-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    input[type="text"], input[type="number"] {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 1rem;
+      background: #fff;
+    }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+
+    /* Product Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .product-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+      active: transform: scale(0.98);
+    }
+    .product-name { font-weight: 600; font-size: 0.98rem; margin-bottom: 4px; }
+    .product-price { color: var(--accent-dark); font-weight: 700; font-size: 1.05rem; }
+    .product-sub { color: var(--muted); font-size: 0.8rem; margin-bottom: 8px; }
+    .card-actions { display: flex; gap: 6px; }
+    .card-actions button {
+      flex: 1;
+      padding: 8px 4px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .add-one { background: var(--accent); color: #fff; }
+    .add-qty { background: #e2e8f0; color: var(--text); }
+
+    /* Cart Drawer / Bottom Summary */
+    .cart-panel {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #fff;
+      border-top: 2px solid var(--border);
+      box-shadow: 0 -4px 12px rgba(0,0,0,0.08);
+      z-index: 30;
+      padding: 12px 16px;
+    }
+    .cart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .totals {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+    .total-usd { font-size: 1.5rem; font-weight: 800; color: var(--primary); }
+    .total-local { font-size: 1.15rem; font-weight: 700; color: var(--accent-dark); }
+
+    .change-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .change-row input { padding: 8px 10px; font-size: 0.95rem; }
+    .change-output {
+      font-weight: 700;
+      font-size: 0.9rem;
+      min-width: 125px;
+      text-align: right;
+    }
+
+    /* Cart Items List */
+    .cart-list {
+      max-height: 150px;
+      overflow-y: auto;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+    .cart-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      font-size: 0.92rem;
+    }
+    .cart-item-controls { display: flex; align-items: center; gap: 8px; }
+    .qty-btn {
+      width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border);
+      background: #f8fafc; font-weight: bold; cursor: pointer;
+    }
+
+    /* Manage Products View */
+    .hidden { display: none !important; }
+    .form-card {
+      background: #fff;
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .manage-item {
+      background: #fff;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🛒 Bodega POS</h1>
+  <div class="rate-box">
+    <span>Rate:</span>
+    <input type="number" id="exchangeRate" step="0.01" value="50.00" />
+  </div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" id="tabCheckout" onclick="switchTab('checkout')">Checkout</div>
+  <div class="tab" id="tabManage" onclick="switchTab('manage')">Products / Prices</div>
+</div>
+
+<!-- CHECKOUT VIEW -->
+<div id="viewCheckout" class="container">
+  <div class="search-row">
+    <input type="text" id="searchInput" placeholder="Search product..." oninput="renderProducts()" />
+    <button class="btn btn-primary" onclick="addCustomAmount()">+ Custom $</button>
+  </div>
+  <div id="productGrid" class="grid"></div>
+</div>
+
+<!-- MANAGE PRODUCTS VIEW -->
+<div id="viewManage" class="container hidden">
+  <div class="form-card">
+    <strong>Add New Item (Saved on Phone)</strong>
+    <input type="text" id="newName" placeholder="Product name (e.g. Harina PAN 1kg)" />
+    <input type="number" id="newPrice" step="0.01" placeholder="Price in USD (e.g. 1.35)" />
+    <button class="btn btn-accent" onclick="addNewProduct()">Save Product</button>
+  </div>
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+    <strong>Current Catalog</strong>
+    <button class="btn btn-danger" style="padding:6px 10px; font-size:0.8rem;" onclick="resetCatalog()">Sync Default List</button>
+  </div>
+  <div id="manageList"></div>
+</div>
+
+<!-- FIXED BOTTOM CART -->
+<div class="cart-panel">
+  <div class="cart-header">
+    <strong id="cartCount">Cart (0 items)</strong>
+    <button class="btn btn-danger" style="padding:4px 10px; font-size:0.8rem;" onclick="clearCart()">Clear</button>
+  </div>
+
+  <div id="cartList" class="cart-list hidden"></div>
+
+  <div class="totals">
+    <div class="total-usd" id="totalUsd">$0.00</div>
+    <div class="total-local" id="totalLocal">Bs. 0.00</div>
+  </div>
+
+  <div class="change-row">
+    <input type="number" id="cashPaid" step="0.01" placeholder="Cash received ($)" oninput="calculateChange()" />
+    <div class="change-output" id="changeOutput">Change: $0.00</div>
+  </div>
+</div>
+
+<script>
+  // 1. MASTER CATALOG: Edit these items on GitHub whenever you want to push updates!
+  const DEFAULT_PRODUCTS = [
+    { id: 1, name: "Harina PAN (1kg)", price: 1.35 },
+    { id: 2, name: "Arroz Blanco (1kg)", price: 1.20 },
+    { id: 3, name: "Pasta Larga (1kg)", price: 1.40 },
+    { id: 4, name: "Aceite Vegetal (1L)", price: 2.50 },
+    { id: 5, name: "Azúcar (1kg)", price: 1.30 },
+    { id: 6, name: "Café Molido (250g)", price: 2.80 },
+    { id: 7, name: "Refresco 2L", price: 2.20 },
+    { id: 8, name: "Queso Blanco (per kg)", price: 5.50 },
+    { id: 9, name: "Huevos (Cartón 30)", price: 4.80 },
+    { id: 10, name: "Pan Canilla", price: 0.60 }
+  ];
+
+  let products = JSON.parse(localStorage.getItem("bodega_products")) || [...DEFAULT_PRODUCTS];
+  let cart = [];
+
+  const rateInput = document.getElementById("exchangeRate");
+  const savedRate = localStorage.getItem("bodega_rate");
+  if (savedRate) rateInput.value = savedRate;
+
+  rateInput.addEventListener("input", () => {
+    localStorage.setItem("bodega_rate", rateInput.value);
+    renderProducts();
+    updateCartUI();
+  });
+
+  function getRate() {
+    return parseFloat(rateInput.value) || 1;
+  }
+
+  function switchTab(tab) {
+    document.getElementById("tabCheckout").classList.toggle("active", tab === "checkout");
+    document.getElementById("tabManage").classList.toggle("active", tab === "manage");
+    document.getElementById("viewCheckout").classList.toggle("hidden", tab !== "checkout");
+    document.getElementById("viewManage").classList.toggle("hidden", tab !== "manage");
+    if (tab === "manage") renderManageList();
+  }
+
+  function renderProducts() {
+    const query = document.getElementById("searchInput").value.toLowerCase();
+    const grid = document.getElementById("productGrid");
+    const rate = getRate();
+    grid.innerHTML = "";
+
+    products
+      .filter(p => p.name.toLowerCase().includes(query))
+      .forEach(p => {
+        const localPrice = (p.price * rate).toFixed(2);
+        const card = document.createElement("div");
+        card.className = "product-card";
+        card.innerHTML = `
+          <div>
+            <div class="product-name">${p.name}</div>
+            <div class="product-price">$${p.price.toFixed(2)}</div>
+            <div class="product-sub">Bs. ${localPrice}</div>
+          </div>
+          <div class="card-actions">
+            <button class="add-one" onclick="addToCart(${p.id}, 1)">+ 1</button>
+            <button class="add-qty" onclick="promptQty(${p.id})">× Qty/Kg</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+  }
+
+  function addToCart(productId, qty) {
+    if (!qty || qty <= 0) return;
+    const product = products.find(p => p.id === productId);
+    const existing = cart.find(item => item.id === productId);
+    if (existing) {
+      existing.qty = Math.round((existing.qty + qty) * 1000) / 1000;
+    } else {
+      cart.push({ id: product.id, name: product.name, price: product.price, qty });
+    }
+    updateCartUI();
+  }
+
+  function promptQty(productId) {
+    const product = products.find(p => p.id === productId);
+    const val = prompt(`Enter quantity or weight (kg) for ${product.name}:`, "0.5");
+    const num = parseFloat(val);
+    if (!isNaN(num) && num > 0) addToCart(productId, num);
+  }
+
+  function addCustomAmount() {
+    const val = prompt("Enter custom item price ($ USD):", "");
+    const price = parseFloat(val);
+    if (!isNaN(price) && price > 0) {
+      cart.push({ id: Date.now(), name: "Custom Item", price, qty: 1 });
+      updateCartUI();
+    }
+  }
+
+  function changeItemQty(index, delta) {
+    cart[index].qty = Math.round((cart[index].qty + delta) * 1000) / 1000;
+    if (cart[index].qty <= 0) cart.splice(index, 1);
+    updateCartUI();
+  }
+
+  function clearCart() {
+    cart = [];
+    document.getElementById("cashPaid").value = "";
+    updateCartUI();
+  }
+
+  function updateCartUI() {
+    const list = document.getElementById("cartList");
+    const rate = getRate();
+    list.innerHTML = "";
+
+    if (cart.length === 0) {
+      list.classList.add("hidden");
+    } else {
+      list.classList.remove("hidden");
+    }
+
+    let totalUsd = 0;
+    let totalItems = 0;
+
+    cart.forEach((item, idx) => {
+      const subtotal = item.price * item.qty;
+      totalUsd += subtotal;
+      totalItems += 1;
+
+      const row = document.createElement("div");
+      row.className = "cart-item";
+      row.innerHTML = `
+        <div><strong>${item.name}</strong> (${item.qty} × $${item.price.toFixed(2)})</div>
+        <div class="cart-item-controls">
+          <span>$${subtotal.toFixed(2)}</span>
+          <button class="qty-btn" onclick="changeItemQty(${idx}, -1)">-</button>
+          <button class="qty-btn" onclick="changeItemQty(${idx}, 1)">+</button>
+        </div>
+      `;
+      list.appendChild(row);
+    });
+
+    document.getElementById("cartCount").textContent = `Cart (${totalItems} items)`;
+    document.getElementById("totalUsd").textContent = `$${totalUsd.toFixed(2)}`;
+    document.getElementById("totalLocal").textContent = `Bs. ${(totalUsd * rate).toFixed(2)}`;
+    calculateChange(totalUsd);
+  }
+
+  function calculateChange(passedTotal) {
+    const totalUsd = passedTotal !== undefined
+      ? passedTotal
+      : cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+    const paid = parseFloat(document.getElementById("cashPaid").value);
+    const out = document.getElementById("changeOutput");
+
+    if (isNaN(paid) || paid === 0) {
+      out.textContent = "Change: $0.00";
+      out.style.color = "var(--text)";
+      return;
+    }
+
+    const diff = paid - totalUsd;
+    if (diff < 0) {
+      out.textContent = `Owed: $${Math.abs(diff).toFixed(2)}`;
+      out.style.color = "var(--danger)";
+    } else {
+      const localChange = (diff * getRate()).toFixed(2);
+      out.textContent = `Change: $${diff.toFixed(2)} (Bs. ${localChange})`;
+      out.style.color = "var(--accent-dark)";
+    }
+  }
+
+  // Manage Catalog Functions
+  function renderManageList() {
+    const container = document.getElementById("manageList");
+    container.innerHTML = "";
+    products.forEach((p, idx) => {
+      const div = document.createElement("div");
+      div.className = "manage-item";
+      div.innerHTML = `
+        <div><strong>${p.name}</strong> — $${p.price.toFixed(2)}</div>
+        <button class="btn btn-danger" style="padding:6px 10px;" onclick="deleteProduct(${idx})">Delete</button>
+      `;
+      container.appendChild(div);
+    });
+  }
+
+  function addNewProduct() {
+    const name = document.getElementById("newName").value.trim();
+    const price = parseFloat(document.getElementById("newPrice").value);
+    if (!name || isNaN(price) || price <= 0) return alert("Enter a valid name and price.");
+
+    products.push({ id: Date.now(), name, price });
+    localStorage.setItem("bodega_products", JSON.stringify(products));
+    document.getElementById("newName").value = "";
+    document.getElementById("newPrice").value = "";
+    renderManageList();
+    renderProducts();
+  }
+
+  function deleteProduct(idx) {
+    products.splice(idx, 1);
+    localStorage.setItem("bodega_products", JSON.stringify(products));
+    renderManageList();
+    renderProducts();
+  }
+
+  function resetCatalog() {
+    if (confirm("Overwrite phone edits with your master GitHub product list?")) {
+      products = [...DEFAULT_PRODUCTS];
+      localStorage.setItem("bodega_products", JSON.stringify(products));
+      renderManageList();
+      renderProducts();
+    }
+  }
+
+  renderProducts();
+</script>
+</body>
+</html>
